@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1459dc" />
+  <link rel="manifest" href="manifest.webmanifest?v=53-zestkart-tagline" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="home-app-v44.css?v=49-home-category-1" />
+  <link rel="stylesheet" href="play-demo-v50.css?v=50-play-demo-1" />
+  <title>ZESTKART Play</title>
+</head>
+<body class="mh-app-home mh-play-page">
+  <header class="mh-play-header"><a class="brand" href="index.html"><img src="assets/zestkart-bird-shopping-badge.png" alt="" /><span>ZESTKART</span></a><span>PLAY</span></header>
+  <main class="mh-play-demo" id="mhPlayDemo" hidden>
+    <section class="mh-play-hero"><p class="eyebrow">ZESTKART PLAY · LOCAL DEMO</p><h1>Join &amp; Earn <span>100 MCoins</span></h1><p>Share one genuine product video, post it on your social media with the product tagged, and submit the public post link for review.</p><div><b>₹100 value after approval</b><small>100 MCoins = ₹100 · demo only</small></div></section>
+    <section class="mh-play-rules"><h2>How the creator demo works</h2><ol><li>Choose a product and submit one video for it.</li><li>Post the video publicly on your social media and tag/mention the product and ZESTKART.</li><li>Share the live post URL and provide an email or phone number for reward contact.</li><li>In the planned live program, review is targeted within 24 hours. Only approved videos earn 100 MCoins.</li></ol><p>Be honest: unboxing, real use, benefits and any limitations. No scripted false claims.</p></section>
+    <form id="mhCreatorForm" class="mh-creator-form">
+      <h2>Submit a product video</h2>
+      <label>Choose product<select name="productSku" required><option value="">Loading published products…</option></select></label>
+      <label>Video file for this preview<input name="videoFile" type="file" accept="video/*" required /></label>
+      <small class="mh-play-note">The file is selected locally only; this demo does not upload or save the video.</small>
+      <label>Social media post link<input name="postUrl" type="url" placeholder="https://…" required /></label>
+      <div class="mh-creator-contact"><label>Email for reward contact<input name="email" type="email" placeholder="you@example.com" /></label><label>Phone for reward contact<input name="phone" type="tel" inputmode="tel" placeholder="+91…" /></label></div>
+      <label>What does your video cover?<textarea name="story" rows="3" placeholder="Unboxing, genuine use, review…"></textarea></label>
+      <label class="mh-creator-consent"><input name="honestReview" type="checkbox" required /><span>I confirm the social post is mine, public for review, tags/mentions the product, and gives an honest experience.</span></label>
+      <button class="mh-creator-submit" type="submit">Preview submission · no upload</button>
+      <p class="mh-play-note">At least one contact field (email or phone) is required. Demo entries are kept in this browser tab only; nothing is sent to an admin or reward ledger.</p>
+      <div id="mhCreatorStatus" class="mh-creator-status" role="status" aria-live="polite" hidden></div>
+    </form>
+    <section id="mhCreatorSubmissions" class="mh-creator-submissions" aria-live="polite"></section>
+  </main>
+  <main id="mhPlayNotReady" class="mh-play-content">
+    <div class="mh-play-mark" aria-hidden="true">▶</div>
+    <p class="eyebrow">ZESTKART PLAY</p>
+    <h1>Real products.<br /><span>Real people.</span></h1>
+    <p>Creator submissions and rewards are shown as a local preview only. Real uploads, approvals and payouts are not active yet.</p>
+    <a class="button button-primary" href="index.html">Explore products <span aria-hidden="true">→</span></a>
+  </main>
+  <nav class="mh-app-bottom-nav" aria-label="Main navigation">
+    <a href="index.html"><span aria-hidden="true">⌂</span><small>Home</small></a>
+    <a href="play.html" aria-current="page"><span aria-hidden="true">▷</span><small>Play</small></a>
+    <a href="categories.html"><span aria-hidden="true">▦</span><small>Categories</small></a>
+    <a href="account.html"><span aria-hidden="true">♙</span><small>Account</small></a>
+    <a href="cart.html"><span aria-hidden="true">🛒</span><small>Cart</small></a>
+  </nav>
+  <script src="play-demo-v50.js?v=50-play-demo-1"></script>
+</body>
+</html>

@@ -41,7 +41,7 @@
         weightGrams: Math.max(1, Number(variant.weight_grams ?? variant.weightGrams ?? 500)),
         barcode: String(variant.barcode || ''), enabled: variant.is_enabled !== false && variant.enabled !== false,
         isDefault: Boolean(variant.is_default ?? variant.isDefault), options: variant.options && typeof variant.options === 'object' ? {...variant.options} : {},
-        image: images[0] || gallery[0] || 'assets/market-hub-logo.png', gallery: images, position
+        image: images[0] || gallery[0] || 'assets/zestkart-bird-shopping-badge.png', gallery: images, position
       };
     });
     return ({
@@ -54,7 +54,7 @@
     discount: originalPrice > price ? Math.round((originalPrice - price) / originalPrice * 100) : 0,
     rating: Number(item.average_rating ?? item.rating_value ?? item.rating ?? 4.5),
     coins: Math.max(0, Number(item.coins ?? Math.floor(price / 10))),
-    image: String(item.image_url || item.img || item.image || gallery[0] || 'assets/market-hub-logo.png'), gallery,
+    image: String(item.image_url || item.img || item.image || gallery[0] || 'assets/zestkart-bird-shopping-badge.png'), gallery,
     stock: Math.max(0, Number(item.stock_quantity ?? item.stock ?? 99)),
     delivery: String(item.delivery_label || 'Fast delivery'), options, variants, hasVariants: variants.length > 0
   });};
@@ -164,8 +164,8 @@
     }
   }
 
-  function checkoutPayload() {
-    return cart.map(item => ({
+  function checkoutPayload(sourceCart = cart) {
+    return sourceCart.map(item => ({
       sku:item.variantSku || item.parentSku || item.sku,
       variantSku:item.variantSku || undefined,
       variantId:item.variantId || undefined,
@@ -173,11 +173,10 @@
     }));
   }
 
-  function fallbackGifts(subtotal) {
+  function fallbackGifts(subtotal,hasPreviousOrder=true) {
     const gifts=[];
-    if (subtotal>=399) gifts.push({sku:'MH-GIFT-MYSTERY',name:'Free Mystery Gift',quantity:1,image:'assets/mystery-gift.png',kind:'mystery'});
-    if (subtotal>=799) gifts[0] && (gifts[0].quantity=2);
-    if (subtotal>=999) { if(gifts[0])gifts[0].quantity=3;gifts.push({sku:'MH-GIFT-TUMBLER',name:'Free Premium Tumbler',quantity:1,image:'assets/free-tumbler.png',kind:'tumbler'}); }
+    if (subtotal>=499 && (subtotal<999 || !hasPreviousOrder)) gifts.push({sku:'MH-GIFT-MYSTERY',name:'Free Mystery Gift',quantity:1,image:'assets/mystery-gift.png',kind:'mystery'});
+    if (subtotal>=999) gifts.push({sku:'MH-GIFT-TUMBLER',name:'Limited Edition Tumbler',quantity:1,image:'assets/free-tumbler.png',kind:'tumbler'});
     return gifts;
   }
 
@@ -214,27 +213,33 @@
       const mysteryQuantity=gifts.filter(gift=>gift.kind==='mystery').reduce((sum,gift)=>sum+Number(gift.quantity||0),0);
       const tumblerUnlocked=gifts.some(gift=>gift.kind==='tumbler');
       const eligibleSubtotal=Number.isFinite(Number(giftPreview?.subtotalInr))?Number(giftPreview.subtotalInr):subtotal;
-      const target=eligibleSubtotal<399?399:eligibleSubtotal<799?799:eligibleSubtotal<999?999:null;
-      const percent=Math.max(0,Math.min(100,eligibleSubtotal<=399?eligibleSubtotal/399*16.67:eligibleSubtotal<=799?16.67+(eligibleSubtotal-399)/400*33.33:50+(eligibleSubtotal-799)/200*33.33));
+      const target=eligibleSubtotal<499?499:eligibleSubtotal<999?999:null;
+      const percent=Math.max(0,Math.min(100,eligibleSubtotal/999*100));
       const firstOrder=giftPreview?.authenticated&&giftPreview.hasPreviousOrder===false;
+      const mysteryUnlocked=mysteryQuantity>0;
+      const headline=!cart.length?'A little shopping. A lovely surprise.':giftPreview?.unavailable?'Gift eligibility could not be checked yet.':!giftPreview?'Checking gift eligibility…':target?`Add ${money(target - eligibleSubtotal)} more for ${target===499?'a mystery gift':'a limited-edition tumbler'}`:firstOrder&&mysteryUnlocked&&tumblerUnlocked?'Your first order unlocked a mystery gift + limited-edition tumbler! ✨':tumblerUnlocked?'Your limited-edition tumbler is unlocked! ✨':'Your eligible gifts are being confirmed.';
       giftProgress.innerHTML = `<div class="mh-reward-heading"><span>✦ THE GIFT CLUB</span><em>FREE REWARDS</em></div>
-        <b>${!cart.length?'A little shopping. A lovely surprise.':target ? `Add ${money(target - eligibleSubtotal)} more for ${target===999?'a gift + FREE tumbler':'your next FREE gift'}` : 'Your gift collection is unlocked! ✨'}</b>
+        <b>${headline}</b>
         <div class="mh-reward-path">
           <div class="mh-gift-meter" role="progressbar" aria-label="Product subtotal towards gift milestones" aria-valuemin="0" aria-valuemax="999" aria-valuenow="${Math.min(999,Math.max(0,eligibleSubtotal))}"><i style="width:${eligibleSubtotal>=999?100:percent}%"></i></div>
-          <div class="mh-reward-stops">${[[399,'1 mystery gift'],[799,'2 mystery gifts'],[999,'3 gifts + tumbler']].map(([amount,label])=>`<div class="mh-reward-stop ${eligibleSubtotal>=amount?'is-unlocked':target===amount?'is-next':''}"><div class="mh-reward-orb"><img src="assets/${amount===999?'free-tumbler':'mystery-gift'}.png" alt="${amount===999?'Free tumbler reward':'Mystery gift reward'}"><i>${eligibleSubtotal>=amount?'✓':'✦'}</i></div><strong>₹${amount}</strong><span>${label}</span><small>${eligibleSubtotal>=amount?'UNLOCKED':target===amount?'UP NEXT':'LOCKED'}</small></div>`).join('')}</div>
+          <div class="mh-reward-stops">${[[499,'1 mystery gift',mysteryUnlocked],[999,'Limited Edition Tumbler',tumblerUnlocked]].map(([amount,label,unlocked])=>`<div class="mh-reward-stop ${unlocked?'is-unlocked':target===amount?'is-next':''}"><div class="mh-reward-orb"><img src="assets/${amount===999?'free-tumbler':'mystery-gift'}.png" alt="${amount===999?'Limited Edition Tumbler reward':'Mystery gift reward'}"><i>${unlocked?'✓':'✦'}</i></div><strong>₹${amount}+</strong><span>${label}</span><small>${unlocked?'UNLOCKED':target===amount?'UP NEXT':'LOCKED'}</small></div>`).join('')}</div>
         </div>
-        ${firstOrder&&mysteryQuantity?'<small>✓ Your extra first-order mystery gift is included.</small>':!giftPreview?.authenticated?'<small>First order: 1 extra FREE gift, even at ₹1. Sign in to verify.</small>':''}
+        ${firstOrder&&mysteryQuantity&&tumblerUnlocked?'<small>✓ Your first order includes both gifts. Limited quantities available.</small>':!giftPreview?.authenticated&&eligibleSubtotal>=999?'<small>Sign in to verify first-order mystery gift eligibility. The tumbler is available at ₹999+.</small>':''}
         ${giftPreview?.unavailable?'<small>Gift verification unavailable. Reopen cart to retry.</small>':!giftPreview&&cart.length?'<small>Checking gifts…</small>':''}`;
     }
     const paymentPolicy = document.getElementById('cartPaymentPolicy');
     if (paymentPolicy) paymentPolicy.textContent = 'Partial COD for all order values: pay 20% in advance and the balance on delivery. A separate ₹13 COD handling fee applies once. Full COD is not available. Shipping and the final advance amount are confirmed in secure checkout.';
+    if (document.body?.classList?.contains('mh-cart-page')) {
+      window.dispatchEvent(new CustomEvent('mh:cart-rendered', {detail:{cart:[...cart], gifts}}));
+      return;
+    }
     const list = document.getElementById('cartItems');
     if (!list) return;
     const paidLines=cart.map(item => {
       const key = escapeHtml(cartLineKey(item));
       const qty = Math.max(1, Number(item.qty || 1));
       return `<article class="cart-row mh-cart-item">
-        <img loading="lazy" src="${escapeHtml(item.img || 'assets/market-hub-logo.png')}" alt="${escapeHtml(item.name)}">
+        <img loading="lazy" src="${escapeHtml(item.img || 'assets/zestkart-bird-shopping-badge.png')}" alt="${escapeHtml(item.name)}">
         <div><h4>${escapeHtml(item.name)}</h4>${(optionLabel(item.selectedOptions) || item.variantSku) ? `<small class="mh-cart-options">${escapeHtml(optionLabel(item.selectedOptions))}${item.variantSku ? ` · ${escapeHtml(item.variantSku)}` : ''}</small>` : ''}<p>${money(item.price)} × ${qty}</p>
           <div class="mh-cart-quantity">
             <button type="button" data-cart-qty="-1" data-cart-key="${key}" aria-label="Decrease quantity">−</button>
@@ -297,7 +302,7 @@
     if (found) found.qty = Math.min(maximum, Number(found.qty || 1) + amount);
     else cart.push({...line, qty:Math.min(maximum, amount)});
     saveCart();
-    openCart();
+    if (!document.body.classList.contains('mh-cart-page')) openCart();
     const drawer = document.getElementById('marketHubMiniCart');
     drawer.classList.remove('mh-cart-success');
     requestAnimationFrame(() => drawer.classList.add('mh-cart-success'));
@@ -316,8 +321,13 @@
     saveCart();
   }
 
-  async function checkout(button) {
-    if (!cart.length) return openCart();
+  async function checkout(button, sourceCart = cart) {
+    if (!sourceCart.length) return openCart();
+    if (['localhost','127.0.0.1'].includes(location.hostname)) {
+      try { sessionStorage.setItem('mh-demo-checkout-cart', JSON.stringify(sourceCart)); } catch {}
+      location.assign('checkout-demo.html');
+      return;
+    }
     const original = button.textContent;
     button.disabled = true;
     button.textContent = 'Opening secure checkout…';
@@ -331,7 +341,7 @@
       const response = await fetch('/api/checkout/shiprocket/access-token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cart: checkoutPayload() })
+        body: JSON.stringify({ cart: checkoutPayload(sourceCart) })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Checkout could not start.');
@@ -470,7 +480,8 @@
     const checkoutButton = event.target.closest('#checkoutButton');
     const wishlistButton = event.target.closest('[data-mh-wishlist-toggle]');
     const wishlistOpen = event.target.closest('#wishlistButton,[data-wishlist-open]');
-    if (cartOpen) { event.preventDefault(); openCart(); }
+    if (cartOpen?.id === 'cartButton') { location.href = 'cart.html'; return; }
+    if (cartOpen && !(cartOpen.matches('.cart-link') && String(cartOpen.getAttribute('href') || '').includes('cart.html'))) { event.preventDefault(); openCart(); }
     if (close) closeCart();
     if (addButton) {
       event.preventDefault();
@@ -511,6 +522,7 @@
 
   window.MarketHubStorefront = {
     PAGE_SIZE, init, card, addToCart, openMiniCart:openCart, remove, changeQuantity, openCart, closeCart,
+    checkoutItems:(items,button)=>checkout(button,Array.isArray(items)?items:[]),
     registerProducts, fetchProducts, renderGrid, createInfiniteGrid, toggleWishlist, normalizeProduct, resolveVariant, defaultVariant, optionLabel,
     getWishlist: () => [...wishes], isWished:key=>wishes.has(String(key)),
     getCart: () => [...cart], money, escapeHtml

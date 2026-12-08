@@ -5,13 +5,28 @@
   const $ = id => document.getElementById(id);
   let currentProduct;
   let selectedOptions = {};
+  let stickyPrice = 0;
+
+  function recordProductView(product) {
+    if (!product?.id) return;
+    let sessionId = '';
+    try { sessionId = localStorage.getItem('mh-rec-session') || ''; } catch {}
+    if (!/^[a-zA-Z0-9_-]{16,80}$/.test(sessionId)) {
+      sessionId = globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `mh${Date.now()}${Math.random().toString(36).slice(2)}`;
+      try { localStorage.setItem('mh-rec-session', sessionId); } catch {}
+    }
+    fetch('/api/activity/events', {
+      method: 'POST', credentials: 'same-origin', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({type:'product_viewed', productId:product.id, category:product.category, sessionId})
+    }).catch(() => {});
+  }
 
   async function loadReviews() {
     const holder = $('approvedReviews');
     try {
       const response = await fetch(`/api/reviews?sku=${encodeURIComponent(sku)}`, { cache: 'no-store' });
       const data = await response.json();
-      holder.innerHTML = data.reviews?.length ? data.reviews.map(review => `<article class="review"><b>${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)}</b><small>${store.escapeHtml(review.customer)}</small><p>${store.escapeHtml(review.body)}</p></article>`).join('') : '<p>No customer reviews yet.</p>';
+      holder.innerHTML = data.reviews?.length ? data.reviews.map(review => `<article class="mh-review"><b>${'★'.repeat(Math.max(0,Math.min(5,Number(review.rating)||0)))}${'☆'.repeat(5-Math.max(0,Math.min(5,Number(review.rating)||0)))}</b><small>${store.escapeHtml(review.customer)}</small><p>${store.escapeHtml(review.body)}</p></article>`).join('') : '<p>No customer reviews yet.</p>';
     } catch { holder.innerHTML = '<p>Reviews will appear here soon.</p>'; }
   }
 
@@ -69,12 +84,14 @@
       add.disabled = true;
       status.className = 'mh-variant-status';
       status.textContent = 'Choose ' + currentProduct.options.filter(option => !selectedOptions[option.name]).map(option => option.name).join(' and ') + '.';
+      updateStickyBuy();
       return;
     }
     if (!variant || !variant.enabled || variant.stock < 1) {
       add.disabled = true;
       status.className = 'mh-variant-status is-error';
       status.textContent = 'This combination is unavailable.';
+      updateStickyBuy();
       return;
     }
     add.disabled = false;
@@ -87,6 +104,45 @@
     status.className = 'mh-variant-status';
     status.textContent = store.optionLabel(variant.options);
     renderGallery([...(variant.gallery || []), ...(currentProduct.gallery || [])], variant.image);
+    updateStickyBuy(variant.price);
+  }
+
+  function updateStickyBuy(price) {
+    const button=$('mhProductBuy'), add=$('addCart');
+    if(!button||!add)return;
+    if(Number.isFinite(Number(price))&&Number(price)>0)stickyPrice=Number(price);
+    button.disabled=add.disabled;
+    button.textContent=stickyPrice>0?`Buy now · ${store.money(stickyPrice)}`:'Buy now';
+  }
+
+  function safeValue(value) {
+    if(value == null || typeof value === 'object') return '';
+    return store.escapeHtml(String(value));
+  }
+
+  function addProductSections(product, related) {
+    const peace=$('mhProductPeace');
+    if(peace){
+      peace.hidden=false;
+      const returnPolicy=product.return_policy||product.returnPolicy||product.return_window||product.returnWindow||'';
+      peace.innerHTML=`<div class="mh-peace-heading"><p class="eyebrow">SHOP WITH CARE</p><h2>Shop with peace of mind</h2></div><div class="mh-peace-grid"><article><span aria-hidden="true">₹</span><b>Partial COD</b><small>Pay part online and the balance at delivery. ₹13 COD charge applies separately.</small></article><article><span aria-hidden="true">↺</span><b>Return policy</b><small>${returnPolicy?store.escapeHtml(String(returnPolicy)):'Check this product’s return or exchange eligibility during checkout.'}</small></article><article><span aria-hidden="true">⌖</span><b>Delivery estimate</b><small>Enter your PIN code above to check serviceability.</small></article></div>`;
+    }
+    const specs=product.specifications && typeof product.specifications==='object' ? product.specifications : {};
+    const rows=Object.entries(specs).filter(([key,value])=>!/^gift_only$/i.test(key)&&value!=null&&typeof value!=='object').slice(0,30)
+      .map(([key,value])=>`<div class="mh-spec-row"><b>${store.escapeHtml(key.replaceAll('_',' '))}</b><span>${safeValue(value)}</span></div>`).join('');
+    const boxItems=product.what_in_box||product.box_contents||specs.what_in_box||specs.box_contents;
+    const boxText=Array.isArray(boxItems)?boxItems.map(safeValue).filter(Boolean).join(', '):safeValue(boxItems);
+    const relatedSection=document.querySelector('.related');
+    if(relatedSection){
+      relatedSection.insertAdjacentHTML('afterend',`<section class="mh-product-all-details"><details open><summary><span><b>All details</b><small>Features, description and what is in the box</small></span><i aria-hidden="true">⌄</i></summary><div class="mh-product-description">${product.description?`<p>${store.escapeHtml(product.description)}</p>`:'<p>Product details will be updated as verified information becomes available.</p>'}${boxText?`<h3>What is in the box</h3><p>${boxText}</p>`:''}${rows?`<div class="mh-spec-list">${rows}</div>`:''}</div></details></section><section class="mh-product-ratings"><div class="mh-product-section-heading"><div><p class="eyebrow">CUSTOMER FEEDBACK</p><h2>Ratings &amp; reviews</h2></div><span id="mhRatingSummary"></span></div><div id="approvedReviews"><p>Loading reviews…</p></div></section>`);
+    }
+    const together=(related?.frequentlyBoughtTogether||[]).filter(item=>item?.sku&&item.sku!==product.sku).slice(0,4);
+    if(together.length&&relatedSection){
+      const holder=document.createElement('section');holder.className='mh-product-together';holder.innerHTML='<div class="mh-product-section-heading"><div><p class="eyebrow">COMPLETE THE SET</p><h2>Frequently bought together</h2></div></div><div class="shop-grid" id="mhTogetherGrid"></div>';
+      relatedSection.parentElement.append(holder);store.renderGrid('#mhTogetherGrid',together);
+    }
+    const sticky=$('mhProductSticky');
+    if(sticky){sticky.hidden=false;updateStickyBuy();$('mhProductBuy').addEventListener('click',()=>{if($('addCart').disabled)return;$('addCart').click();setTimeout(()=>{location.href='cart.html';},120);});}
   }
 
   function variantControls(product) {
@@ -104,13 +160,14 @@
       store.registerProducts([currentProduct]);
       const normalized = store.normalizeProduct(currentProduct);
       currentProduct = {...currentProduct, ...normalized, has_variants:normalized.hasVariants};
+      recordProductView(currentProduct);
       const display = store.defaultVariant(currentProduct);
       const displayPrice = display?.price ?? normalized.price;
       const displayMrp = display?.originalPrice ?? normalized.originalPrice;
       const displayStock = display?.stock ?? normalized.stock;
       const displayImage = display?.image || normalized.image;
       $('crumbName').textContent = currentProduct.name;
-      document.title = `${currentProduct.name} | MARKET HUB`;
+      document.title = `${currentProduct.name} | ZESTKART`;
       $('productDetail').innerHTML = `<section>
         <div class="gallery-main"><img id="mainImage" loading="eager" src="${store.escapeHtml(displayImage)}" alt="${store.escapeHtml(currentProduct.name)}"></div>
         <div id="productGalleryThumbs" class="mh-product-gallery-thumbs"></div>
@@ -119,10 +176,10 @@
         <p class="sku">Product code: <span id="productSku">${store.escapeHtml(display?.sku || currentProduct.sku)}</span></p>
         <div class="detail-price" id="detailPrice">${store.money(displayPrice)}${displayMrp > displayPrice ? `<del>${store.money(displayMrp)}</del>` : ''}</div>
         <span class="stock" id="productStock">In stock · ${displayStock} units ready</span>
-        <p class="detail-note">${store.escapeHtml(currentProduct.description || 'Quality-checked MARKET HUB product.')}</p>
+        <p class="detail-note">${store.escapeHtml(currentProduct.description || 'Quality-checked ZESTKART product.')}</p>
         <section class="mh-gift-offer" aria-label="Free gift offers">
-          <div><strong>🎁 Mystery gifts with your order</strong><span>₹399+ · 1 gift</span><span>₹799+ · 2 gifts</span><span>₹999+ · 3 gifts + free tumbler</span></div>
-          <small>First orders receive one additional mystery gift. Gifts are added automatically in secure checkout while stock lasts.</small>
+          <div><strong>🎁 ZESTKART order gifts</strong><span>₹499–₹998 · 1 mystery gift</span><span>₹999+ · Limited Edition Tumbler</span></div>
+          <small>First orders of ₹999+ receive both the mystery gift and tumbler. Gifts are verified and added in secure checkout while stock lasts.</small>
         </section>
         <p class="mh-payment-offer"><strong>Partial COD on all order values:</strong> Pay 20% in advance and the balance on delivery. A separate ₹13 COD handling fee applies once. Full COD is not available. Shipping and the final advance amount are confirmed in secure checkout.</p>
         ${variantControls(currentProduct)}
@@ -132,16 +189,27 @@
         <div class="detail-box" id="deliveryChecker"><h2>Check delivery</h2><p id="deliveryResult">Enter pincode to check delivery.</p>
           <div class="qty-row"><label>Pincode <input id="deliveryPincode" inputmode="numeric" maxlength="6" placeholder="6-digit PIN"></label><button class="secondary" id="checkDelivery" type="button">Check</button></div>
         </div>
-        <div class="detail-box product-reviews"><h2>Customer reviews</h2><div id="approvedReviews"><p>Loading reviews...</p></div></div>
       </section>`;
       renderGallery([...(display?.gallery || []), ...(normalized.gallery || [])], displayImage);
       document.querySelectorAll('[data-product-option]').forEach(input => input.addEventListener('change', updateVariant));
       $('productGalleryThumbs').addEventListener('click', event => { const button=event.target.closest('[data-gallery-image]');if(!button)return;renderGallery([...$('productGalleryThumbs').querySelectorAll('[data-gallery-image]')].map(node=>node.dataset.galleryImage),button.dataset.galleryImage); });
       $('checkDelivery').addEventListener('click', checkDelivery);
       $('shareProduct').addEventListener('click', () => navigator.share ? navigator.share({ title: currentProduct.name, url: location.href }) : navigator.clipboard.writeText(location.href));
+      $('mhProductBuy').disabled=Boolean(currentProduct.hasVariants||displayStock<1);
+      updateStickyBuy(displayPrice);
+      let related = await store.fetchProducts({ page: 1, limit: 8, category: currentProduct.category });
+      let relatedProducts=(related.products||[]).filter(item => item.sku !== currentProduct.sku);
+      if(!relatedProducts.length){
+        const alternatives=await store.fetchProducts({page:1,limit:8});
+        related={...related,products:alternatives.products||[]};
+        relatedProducts=related.products.filter(item => item.sku !== currentProduct.sku);
+      }
+      store.renderGrid($('relatedGrid'), relatedProducts.slice(0,4), {empty:'No other products are available to compare yet.'});
+      addProductSections(currentProduct,related);
       loadReviews();
-      const related = await store.fetchProducts({ page: 1, limit: 8, category: currentProduct.category });
-      store.renderGrid($('relatedGrid'), related.products.filter(item => item.sku !== currentProduct.sku).slice(0,4));
+      fetch(`/api/reviews?sku=${encodeURIComponent(sku)}`,{cache:'no-store'}).then(response=>response.json()).then(data=>{
+        const summary=$('mhRatingSummary');if(summary)summary.textContent=data.reviewCount?`★ ${Number(data.averageRating||0).toFixed(1)} · ${data.reviewCount} reviews`:'';
+      }).catch(()=>{});
     } catch (error) {
       $('productDetail').innerHTML = `<p>${store.escapeHtml(error.message)} <a href="shop.html">Browse all products</a>.</p>`;
     }

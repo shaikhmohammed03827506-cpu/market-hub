@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { eligibleCheckoutGiftSkus } = require('./checkout-gifts');
 let pool;
 let orderSchemaReady;
 let rewardsSchemaReady;
@@ -377,7 +378,7 @@ async function checkoutCartItems(cart,queryable=database(),options={}) {
   for(const input of cart){const quantity=Number(input.qty??input.quantity),rawVariantId=String(input.variantId||input.variant_id||''),checkoutId=/^\d+$/.test(rawVariantId)?rawVariantId:String(input.checkoutVariantId||''),variantId=checkoutId?'':rawVariantId,sku=String(input.variantSku||input.sku||'').trim();
     if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error('A cart quantity is invalid.');
     let result;
-    if(variantId||sku)result=await queryable.query(`select p.id product_id,p.sku product_sku,p.name,p.checkout_product_id,p.price_inr product_price,
+    if(variantId||sku||checkoutId)result=await queryable.query(`select p.id product_id,p.sku product_sku,p.name,p.checkout_product_id,p.price_inr product_price,
       p.compare_at_price_inr product_mrp,p.stock_quantity product_stock,p.weight_kg product_weight,p.is_active,
       coalesce(p.specifications->>'gift_only','false') gift_only,
       pv.id variant_id,pv.sku variant_sku,pv.price_inr variant_price,pv.compare_at_price_inr variant_mrp,
@@ -466,15 +467,6 @@ async function ensureOrderSchema() {
 }
 
 const moneyValue = value => Math.max(0, Number(value || 0)).toFixed(2);
-function eligibleCheckoutGiftSkus({subtotalInr=0,hasPreviousOrder=false}={}) {
-  const gifts=[];
-  if(!hasPreviousOrder)gifts.push('MH-GIFT-MYSTERY');
-  if(Number(subtotalInr)>=399)gifts.push('MH-GIFT-MYSTERY');
-  if(Number(subtotalInr)>=799)gifts.push('MH-GIFT-MYSTERY');
-  if(Number(subtotalInr)>=999)gifts.push('MH-GIFT-MYSTERY');
-  if(Number(subtotalInr)>=999)gifts.push('MH-GIFT-TUMBLER');
-  return gifts;
-}
 async function customerHasPreviousOrder(userId) {
   if(!/^[0-9a-f-]{36}$/i.test(String(userId||'')))return false;
   await ensureOrderSchema();
@@ -484,6 +476,13 @@ async function customerHasPreviousOrder(userId) {
 }
 const statusForShiprocket = value => ({ SUCCESS: 'confirmed', FAILED: 'cancelled' }[String(value || '').toUpperCase()] || 'pending');
 const paymentForShiprocket = value => ({ SUCCESS: 'paid', FAILED: 'failed', PENDING: 'cod_pending' }[String(value || '').toUpperCase()] || 'pending');
+function shouldCreatePendingShiprocketCoins(status) {
+  return !['cancelled','returned','refunded'].includes(String(status||'').trim().toLowerCase());
+}
+const shiprocketPaymentTypeIsCod = value => {
+  const type=String(value||'').trim().toUpperCase().replace(/[\s-]+/g,'_');
+  return type==='COD'||type==='CASH_ON_DELIVERY'||type==='PARTIAL_COD'||type==='PARTIAL_CASH_ON_DELIVERY'||type.endsWith('_PARTIAL_COD');
+};
 const newReferralCode = () => `MH${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
 
 async function findOrCreateCustomer(client, order) {
@@ -543,9 +542,9 @@ async function recordShiprocketOrder(order) {
     const existing=await client.query('select id,order_number,status,inventory_reserved_at from orders where shiprocket_order_id=$1 for update',[externalId]);
     let savedOrder;
     if(existing.rowCount){savedOrder=existing.rows[0];await client.query(`update orders set user_id=$2,address_id=coalesce($3,address_id),status=$4,payment_status=$5,payment_method=$6,
-      subtotal_inr=$7,discount_inr=$8,shipping_inr=$9,total_inr=$10 where id=$1`,[savedOrder.id,userId,addressId,status,paymentStatus,paymentType==='CASH_ON_DELIVERY'?'cod':'shiprocket',moneyValue(order.subtotal_price),moneyValue(order.total_discount),moneyValue(order.cod_charges),moneyValue(order.total_amount_payable)])}
+      subtotal_inr=$7,discount_inr=$8,shipping_inr=$9,total_inr=$10 where id=$1`,[savedOrder.id,userId,addressId,status,paymentStatus,shiprocketPaymentTypeIsCod(paymentType)?'cod':'shiprocket',moneyValue(order.subtotal_price),moneyValue(order.total_discount),moneyValue(order.cod_charges),moneyValue(order.total_amount_payable)])}
     else{const created=await client.query(`insert into orders(user_id,address_id,status,payment_status,payment_method,subtotal_inr,discount_inr,wallet_used_inr,coins_used,shipping_inr,total_inr,shiprocket_order_id)
-      values($1,$2,$3,$4,$5,$6,$7,0,0,$8,$9,$10) returning id,order_number,status,inventory_reserved_at`,[userId,addressId,status,paymentStatus,paymentType==='CASH_ON_DELIVERY'?'cod':'shiprocket',moneyValue(order.subtotal_price),moneyValue(order.total_discount),moneyValue(order.cod_charges),moneyValue(order.total_amount_payable),externalId]);savedOrder=created.rows[0]}
+      values($1,$2,$3,$4,$5,$6,$7,0,0,$8,$9,$10) returning id,order_number,status,inventory_reserved_at`,[userId,addressId,status,paymentStatus,shiprocketPaymentTypeIsCod(paymentType)?'cod':'shiprocket',moneyValue(order.subtotal_price),moneyValue(order.total_discount),moneyValue(order.cod_charges),moneyValue(order.total_amount_payable),externalId]);savedOrder=created.rows[0]}
     const itemCount=await client.query('select count(*)::integer total from order_items where order_id=$1',[savedOrder.id]);
     if(!Number(itemCount.rows[0].total)&&!['cancelled','returned','refunded'].includes(status)){
       const purchasedLines=await checkoutCartItems((order.cart_data?.items||[]).map(item=>({variant_id:item.variant_id,quantity:item.quantity})),client,{includeGiftOnly:true,freeGift:true});
@@ -569,7 +568,9 @@ async function recordShiprocketOrder(order) {
       await client.query('update orders set inventory_reserved_at=now(),inventory_restored_at=null where id=$1',[savedOrder.id]);
     }
     if(['cancelled','returned','refunded'].includes(status))await restoreOrderInventory(client,savedOrder.id);
-    const pendingCoins = await createPendingOrderCoins(client, savedOrder.id, userId, order.subtotal_price);
+    const pendingCoins = shouldCreatePendingShiprocketCoins(status)
+      ? await createPendingOrderCoins(client, savedOrder.id, userId, order.subtotal_price)
+      : 0;
     await client.query('commit');
     return { id: savedOrder.id, orderNumber: savedOrder.order_number, pendingCoins };
   } catch (error) {
@@ -1047,6 +1048,15 @@ async function listAdminLoyalty() {
   return { rules:await loyaltyRules(), customers:rows.rows.map(row=>({id:row.id,name:row.full_name,email:row.email,available:Math.max(0,Number(row.available)),pending:Math.max(0,Number(row.pending))})) };
 }
 
+function shiprocketOrderStatusFromEvent(type) {
+  const event=String(type||'').toLowerCase().trim().replace(/[\s.-]+/g,'_');
+  if(/(^|_)(rto|return)_(delivered|received|acknowledged)(_|$)/.test(event)||/(^|_)(returned|rto_received|return_completed)(_|$)/.test(event))return 'returned';
+  if(/(^|_)(refunded|refund_completed|refund_processed|refund_succeeded)(_|$)/.test(event))return 'refunded';
+  if(/(^|_)(cancelled|canceled)(_|$)/.test(event))return 'cancelled';
+  if(/delivered/.test(event))return 'delivered';
+  return null;
+}
+
 async function recordShiprocketEvent(input) {
   await ensureCustomerExperienceSchema();
   await ensureVariantSchema();
@@ -1062,9 +1072,9 @@ async function recordShiprocketEvent(input) {
     await client.query(`insert into shiprocket_event_log(event_key,order_id,event_type,status,trusted,payload_hash)
       values ($1,$2,$3,$4,$5,$6)`,[eventKey,saved?.id||null,type,String(input.status||'').slice(0,80)||null,Boolean(input.trusted),String(input.payloadHash||'').slice(0,128)]);
     if (saved && input.trusted) {
-      const terminal=/cancel|refund|return|ndr|delivery.failed/.test(type);
-      const delivered=/delivered/.test(type);
-      const mapped=delivered?'delivered':terminal?(type.includes('return')?'returned':'cancelled'):null;
+      const mapped=shiprocketOrderStatusFromEvent(type);
+      const terminal=['cancelled','returned','refunded'].includes(mapped);
+      const delivered=mapped==='delivered';
       if(mapped) await client.query('update orders set status=$2, delivered_at=case when $2=\'delivered\' then coalesce(delivered_at,now()) else delivered_at end where id=$1',[saved.id,mapped]);
       if(mapped&&['cancelled','returned','refunded'].includes(mapped))await restoreOrderInventory(client,saved.id);
       if(delivered){
@@ -1080,7 +1090,7 @@ async function recordShiprocketEvent(input) {
         const coins=Math.max(0,Number(balance.rows[0].coins));
         if(coins) await client.query("insert into coin_ledger(user_id,order_id,event_key,transaction_type,status,coins,reason) values ($1,$2,$3,'order_reversal','reversed',$4,'Reversed after order cancellation, return or refund') on conflict(event_key) do nothing",[saved.user_id,saved.id,`order:${saved.id}:reversal`,-coins]);
       }
-      if (/packed|shipped|out.for.delivery|delivered|cancel|refund|return|ndr/.test(type)) await client.query(`insert into customer_notification_outbox(user_id,event_key,channel,template_key,payload)
+      if (/packed|shipped|out.for.delivery|delivered|cancel|refund|return|rto|ndr|delivery.failed/.test(type)) await client.query(`insert into customer_notification_outbox(user_id,event_key,channel,template_key,payload)
         values ($1,$2,'provider','order_status',$3::jsonb) on conflict(event_key) do nothing`,[saved.user_id,`notification:${eventKey}`,JSON.stringify({event:type})]);
     }
     await client.query('commit'); return {duplicate:false,matchedOrder:Boolean(saved)};
@@ -1342,10 +1352,12 @@ const orderNumberValue = value => {
 async function customerDashboard(userId) {
   await ensureAccountV41Schema();
   await ensureEngagementSchema();
+  const { plusMembershipFromSuccessfulOrderCount } = require('./plus-membership');
   const result = await database().query(`select
     count(o.id)::integer total_orders,
     count(o.id) filter (where o.status in ('pending','confirmed','packed','shipped'))::integer pending_orders,
     count(o.id) filter (where o.status='delivered')::integer delivered_orders,
+    count(o.id) filter (where o.status='delivered' and o.delivered_at >= now()-interval '365 days')::integer plus_successful_orders,
     coalesce((select sum(case when transaction_type in ('refund','credit','adjustment') then amount_inr else -amount_inr end)
       from wallet_transactions where user_id=$1 and (expires_at is null or expires_at>now())),0)::integer wallet_balance,
     (select count(*)::integer from customer_wishlists where user_id=$1) wishlist_count,
@@ -1354,7 +1366,8 @@ async function customerDashboard(userId) {
   const notifications = await customerNotifications(userId, 6);
   const row = result.rows[0];
   return { totalOrders:Number(row.total_orders), pendingOrders:Number(row.pending_orders), deliveredOrders:Number(row.delivered_orders),
-    walletBalance:Number(row.wallet_balance), wishlistCount:Number(row.wishlist_count), unreadNotifications:Number(row.unread_notifications), recentNotifications:notifications };
+    walletBalance:Number(row.wallet_balance), wishlistCount:Number(row.wishlist_count), unreadNotifications:Number(row.unread_notifications),
+    plusMembership:plusMembershipFromSuccessfulOrderCount(row.plus_successful_orders),recentNotifications:notifications };
 }
 
 async function customerOrdersV41(userId, status = '') {
@@ -1629,9 +1642,18 @@ async function listProductImportHistory(status='',query='',page=1,limit=25){awai
 // admin-only server function: no browser can write product data directly.
 async function importPdfCatalogue() {
   const cataloguePath = path.join(__dirname, 'assets', 'catalogue', 'products.json');
+  const costingPath = path.join(__dirname, '.private', 'hemico-costing.json');
   if (!fs.existsSync(cataloguePath)) throw new Error('The PDF catalogue file is not available on this server.');
+  if (!fs.existsSync(costingPath)) throw new Error('The private product-cost ledger is not available on this server.');
   const items = JSON.parse(fs.readFileSync(cataloguePath, 'utf8'));
+  const costing = JSON.parse(fs.readFileSync(costingPath, 'utf8'));
   if (!Array.isArray(items) || !items.length) throw new Error('The PDF catalogue is empty.');
+  if (!Array.isArray(costing.items) || !costing.items.length) throw new Error('The private product-cost ledger is empty.');
+  const costsBySku = new Map(costing.items.map(item => [String(item.sku), item]));
+  if (items.some(item => {
+    const cost = costsBySku.get(String(item.sku));
+    return !cost || Number(cost.selling_price_inr) !== Number(item.price_inr) || Number(cost.pack_size) !== Number(item.pack_size);
+  }) || costing.items.length !== items.length) throw new Error('The private cost ledger does not match the public catalogue.');
 
   const client = await database().connect();
   try {
@@ -1640,6 +1662,19 @@ async function importPdfCatalogue() {
     // exact PDF price instead of rounding it up.
     await client.query('alter table products alter column price_inr type numeric(10,2) using price_inr::numeric(10,2)');
     await client.query('alter table products alter column compare_at_price_inr type numeric(10,2) using compare_at_price_inr::numeric(10,2)');
+    await client.query(`create table if not exists supplier_product_costs (
+      product_id uuid primary key references products(id) on delete cascade,
+      sku text not null unique,
+      supplier_unit_cost_inr numeric(10,2) not null check (supplier_unit_cost_inr > 0),
+      pack_size integer not null check (pack_size in (1,5,10)),
+      product_cost_inr numeric(10,2) not null check (product_cost_inr > 0),
+      selling_price_inr numeric(10,2) not null check (selling_price_inr > 0),
+      expense_breakdown_inr jsonb not null,
+      pricing_rates jsonb not null,
+      net_profit_inr numeric(10,2) not null,
+      source_page integer not null,
+      updated_at timestamptz not null default now()
+    )`);
 
     const categories = [...new Set(items.map(item => item.category))];
     for (const category of categories) {
@@ -1650,6 +1685,13 @@ async function importPdfCatalogue() {
     }
     const categoryRows = await client.query('select id, slug from categories where slug = any($1::text[])', [categories.map(toSlug)]);
     const categoryIds = new Map(categoryRows.rows.map(row => [row.slug, row.id]));
+    const activeSkus = items.map(item => String(item.sku));
+    // Retire only earlier supplier-PDF imports that are absent from this
+    // approved catalogue. Manually managed products remain untouched.
+    await client.query(`update products set is_active=false,updated_at=now()
+      where is_active=true and ((specifications->>'source_catalogue'='hemico') or
+        ((specifications ? 'source_code') and (specifications ? 'source_page')))
+        and sku <> all($1::text[])`, [activeSkus]);
 
     const imported = [];
     for (let start = 0; start < items.length; start += 100) {
@@ -1664,8 +1706,8 @@ async function importPdfCatalogue() {
           item.sku,
           item.name,
           `${toSlug(item.name)}-${toSlug(item.sku)}`,
-          `Imported from supplier PDF. Source code: ${item.source_code}.`,
-          JSON.stringify({ source_code: item.source_code, source_page: item.source_page, weight_grams: item.weight_grams }),
+          item.description || `Supplier catalogue item. Pack size: ${item.pack_size || 1}.`,
+          JSON.stringify({ source_catalogue:'hemico', source_code:item.source_code, source_page:item.source_page, weight_grams:item.weight_grams, pack_size:item.pack_size, price_as_of:'2026-11-30' }),
           item.price_inr,
           item.stock_quantity,
           Number(item.weight_grams) / 1000
@@ -1681,6 +1723,25 @@ async function importPdfCatalogue() {
       imported.push(...result.rows);
     }
 
+    const importedBySku = new Map(imported.map(product => [String(product.sku), product]));
+    for (let start = 0; start < items.length; start += 100) {
+      const batch = items.slice(start, start + 100);
+      const values = [];
+      const params = [];
+      batch.forEach((item, index) => {
+        const cost = costsBySku.get(String(item.sku));
+        const product = importedBySku.get(String(item.sku));
+        const at = index * 10;
+        values.push(`($${at+1}::uuid,$${at+2}::text,$${at+3}::numeric,$${at+4}::integer,$${at+5}::numeric,$${at+6}::numeric,$${at+7}::jsonb,$${at+8}::jsonb,$${at+9}::numeric,$${at+10}::integer,now())`);
+        params.push(product.id,cost.sku,cost.supplier_unit_cost_inr,cost.pack_size,cost.product_cost_inr,cost.selling_price_inr,
+          JSON.stringify(cost.expense_breakdown_inr),JSON.stringify(cost.cost_percentages),cost.net_profit_inr,cost.source_page);
+      });
+      await client.query(`insert into supplier_product_costs (product_id,sku,supplier_unit_cost_inr,pack_size,product_cost_inr,selling_price_inr,expense_breakdown_inr,pricing_rates,net_profit_inr,source_page,updated_at)
+        values ${values.join(',')}
+        on conflict (sku) do update set product_id=excluded.product_id,supplier_unit_cost_inr=excluded.supplier_unit_cost_inr,pack_size=excluded.pack_size,product_cost_inr=excluded.product_cost_inr,selling_price_inr=excluded.selling_price_inr,expense_breakdown_inr=excluded.expense_breakdown_inr,pricing_rates=excluded.pricing_rates,net_profit_inr=excluded.net_profit_inr,source_page=excluded.source_page,updated_at=now()`, params);
+    }
+    await client.query('delete from supplier_product_costs where sku <> all($1::text[])', [activeSkus]);
+
     const productIds = imported.map(row => row.id);
     await client.query('delete from product_images where product_id = any($1::uuid[])', [productIds]);
     for (let start = 0; start < items.length; start += 200) {
@@ -1691,14 +1752,14 @@ async function importPdfCatalogue() {
         // Each photo row has three parameters. Keeping the placeholder
         // numbering consecutive is required by PostgreSQL for batches.
         const at = index * 3;
-        const product = imported.find(row => row.sku === item.sku);
+        const product = importedBySku.get(String(item.sku));
         values.push(`($${at + 1}, $${at + 2}, $${at + 3}, 0)`);
         params.push(product.id, item.image_url, item.name);
       });
       await client.query(`insert into product_images (product_id, url, alt_text, sort_order) values ${values.join(',')}`, params);
     }
     await client.query('commit');
-    return { products: items.length, categories: categories.length };
+    return { products: items.length, categories: categories.length, outOfStock:items.filter(item=>Number(item.stock_quantity)===0).length };
   } catch (error) {
     await client.query('rollback');
     throw error;
@@ -1707,6 +1768,4 @@ async function importPdfCatalogue() {
   }
 }
 
-module.exports = { database, databaseHealth, listActiveProducts, listAdminProducts, listAdminCategories, listActiveCategoryNames, saveCategory,productById,productBySku,checkoutCartItems,eligibleCheckoutGiftSkus,customerHasPreviousOrder,shiprocketOrderItems,ensureVariantSchema,normalizeVariantModel,syncProductVariants, listAdminOrders, listAdminRefunds, saveProduct, deactivateProduct, importPdfCatalogue, recordShiprocketOrder, reserveShiprocketShipment, completeShiprocketShipment, releaseShiprocketShipment, delhiveryOrder, listDelhiveryShipments, reserveDelhiveryShipment, completeDelhiveryShipment, failDelhiveryShipment, updateDelhiveryTracking, refundOrderToWallet, registerCustomer, authenticateCustomer, customerAccount, updateCustomerProfile, customerAddresses, saveCustomerAddress, deleteCustomerAddress, customerOrders, customerReturnItems, requestCustomerReturn, customerReviewItems, submitCustomerReview, listAdminReviews, approveReview, deleteReview, publicReviewsBySku, reviewSummary, voteReviewHelpful, customerWishlist, saveCustomerWishlist, savePackingVideo, loyaltyRules, loyaltyQuote, setLoyaltyRules, coinSummary, adminCoinAdjustment, listAdminLoyalty, recordShiprocketEvent, ensureCustomerExperienceSchema, ensureEngagementSchema, ensureAccountV41Schema, customerDashboard, customerOrdersV41, customerOrderDetails, cancelCustomerOrder, buyAgainItems, customerNotifications, markCustomerNotifications, customerCoupons, changeCustomerPassword, adminUpdateOrder, listAdminReturns, adminUpdateReturn, guestOrderTracking, ensureProductImportSchema, productImportSettings, saveProductImportSettings, auditProductImport, detectProductImportDuplicate, createProductImportItem, completeProductImportJob, failProductImportItem, uniqueImportSku, productImportItem, validateProductImportCategory, saveProductImportItem, publishProductImportItem, deleteProductImportDraft, listProductImportHistory };
-module.exports.configuredDatabaseUrl = configuredDatabaseUrl;
-module.exports.listProductImports = listProductImports;
+module.exports = { configuredDatabaseUrl, database, databaseHealth, listActiveProducts, listAdminProducts, listAdminCategories, listActiveCategoryNames, saveCategory,productById,productBySku,checkoutCartItems,eligibleCheckoutGiftSkus,customerHasPreviousOrder,shouldCreatePendingShiprocketCoins,shiprocketPaymentTypeIsCod,shiprocketOrderStatusFromEvent,shiprocketOrderItems,ensureVariantSchema,normalizeVariantModel,syncProductVariants, listAdminOrders, listAdminRefunds, saveProduct, deactivateProduct, importPdfCatalogue, recordShiprocketOrder, reserveShiprocketShipment, completeShiprocketShipment, releaseShiprocketShipment, delhiveryOrder, listDelhiveryShipments, reserveDelhiveryShipment, completeDelhiveryShipment, failDelhiveryShipment, updateDelhiveryTracking, refundOrderToWallet, registerCustomer, authenticateCustomer, customerAccount, updateCustomerProfile, customerAddresses, saveCustomerAddress, deleteCustomerAddress, customerOrders, customerReturnItems, requestCustomerReturn, customerReviewItems, submitCustomerReview, listAdminReviews, approveReview, deleteReview, publicReviewsBySku, reviewSummary, voteReviewHelpful, customerWishlist, saveCustomerWishlist, savePackingVideo, loyaltyRules, loyaltyQuote, setLoyaltyRules, coinSummary, adminCoinAdjustment, listAdminLoyalty, recordShiprocketEvent, ensureCustomerExperienceSchema, ensureEngagementSchema, ensureAccountV41Schema, customerDashboard, customerOrdersV41, customerOrderDetails, cancelCustomerOrder, buyAgainItems, customerNotifications, markCustomerNotifications, customerCoupons, changeCustomerPassword, adminUpdateOrder, listAdminReturns, adminUpdateReturn, guestOrderTracking, ensureProductImportSchema, productImportSettings, saveProductImportSettings, auditProductImport, detectProductImportDuplicate, createProductImportItem, createProductImportJob, completeProductImportJob, failProductImportItem, uniqueImportSku, productImportItem, validateProductImportCategory, saveProductImportItem, publishProductImportItem, deleteProductImportDraft, listProductImports, listProductImportHistory };

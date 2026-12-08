@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#1459dc" />
+  <link rel="manifest" href="manifest.webmanifest?v=53-zestkart-tagline" />
+  <title>Your Cart | ZESTKART</title>
+  <link rel="icon" href="assets/zestkart-bird-shopping-badge.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="catalog.css" />
+  <link rel="stylesheet" href="storefront-v40.css?v=53-gift-reward-policy" />
+  <link rel="stylesheet" href="commerce-app-v45.css?v=45-account-app-1" />
+  <link rel="stylesheet" href="cart-app-v46.css?v=46-cart-app-1" />
+  <link rel="stylesheet" href="https://checkout-ui.shiprocket.com/assets/styles/shopify.css" />
+</head>
+<body class="mh-commerce-page mh-cart-page">
+  <header class="mh-cart-header"><a class="mh-cart-brand" href="index.html"><img src="assets/zestkart-bird-shopping-badge.png" alt="ZESTKART" /><span>ZESTKART</span></a><a href="shop.html" class="mh-cart-continue">Continue shopping <span aria-hidden="true">→</span></a></header>
+  <main class="mh-cart-main">
+    <div class="mh-cart-title"><div><p class="eyebrow">YOUR ZESTKART BAG</p><h1>Shopping cart <span id="mhCartCount">(0 items)</span></h1></div><a href="shop.html">Browse more products</a></div>
+    <section class="mh-cart-address" aria-label="Delivery address"><span class="mh-cart-address-icon" aria-hidden="true">⌖</span><div><small>DELIVER TO</small><b id="mhCartAddressTitle">Choose your delivery address</b><p id="mhCartAddressText">Your delivery estimate and shipping charges are confirmed after PIN-code check.</p></div><a href="account.html">Change</a></section>
+    <div class="mh-cart-layout">
+      <div class="mh-cart-left">
+        <section class="mh-cart-products-card"><div class="mh-cart-card-heading"><h2>Items in your cart</h2><a href="shop.html">Shop more</a></div><div id="mhCartAvailable" class="mh-cart-lines"></div><section id="mhCartUnavailableBlock" class="mh-cart-unavailable" hidden><div class="mh-cart-card-heading"><h2 id="mhCartUnavailableHeading">Unavailable items</h2><button type="button" id="mhCartRemoveUnavailable">Remove all</button></div><div id="mhCartUnavailable" class="mh-cart-lines"></div></section><div class="mh-cart-empty" id="mhCartEmpty" hidden><span aria-hidden="true">🛍</span><h2>Your cart is waiting for something good</h2><p>Explore products and save your favourites here.</p><a href="shop.html" class="mh-cart-primary-link">Explore products</a></div></section>
+        <section id="cartGiftProgress" class="mh-cart-gift-progress" aria-live="polite"></section>
+        <section class="mh-cart-offers-card"><div class="mh-cart-card-heading"><div><p class="eyebrow">SAVINGS ZONE</p><h2>Coupons &amp; offers</h2></div><a href="account.html">See all offers</a></div><div id="mhCartCoupons" class="mh-cart-coupons"><p>Sign in to check coupons available for your account.</p></div><small class="mh-cart-offer-note">Coupon codes are validated in secure checkout. Cart totals change only after a code is accepted.</small></section>
+        <section class="mh-cart-recs-card"><div class="mh-cart-card-heading"><div><p class="eyebrow">GOOD PICKS FOR YOU</p><h2>Items you may have missed</h2></div><a href="shop.html">View all →</a></div><div id="mhCartRecommendations" class="shop-grid"></div></section>
+      </div>
+      <aside class="mh-cart-summary-card"><div class="mh-cart-card-heading"><h2>Price details</h2><span id="mhCartSummaryItems">0 items</span></div><div class="mh-cart-price-row"><span>Product subtotal</span><b id="mhCartSubtotal">₹0</b></div><div class="mh-cart-price-row"><span>Shipping charges</span><b class="mh-cart-pending">Confirmed at checkout</b></div><div class="mh-cart-price-row"><span>Partial COD handling fee</span><b>₹13*</b></div><div class="mh-cart-price-total"><span>Cart total</span><b id="mhCartTotal">₹0</b></div><p class="mh-cart-fee-note">*₹13 applies when Partial COD is selected. Shipping and any applicable coupon are confirmed in secure checkout.</p><div class="mh-cart-payment-note"><span aria-hidden="true">◈</span><span><b>Partial COD available</b><small>Pay the required part online; the balance is due at delivery. Full COD is not available.</small></span></div><button type="button" id="mhCartProceed" class="mh-cart-proceed">Proceed to buy <span aria-hidden="true">→</span></button><p class="mh-cart-secure">Secure checkout · Payment and delivery totals confirmed before placing your order</p></aside>
+    </div>
+  </main>
+  <div class="mh-cart-sticky" id="mhCartSticky"><div><small>Cart subtotal</small><b id="mhCartStickyTotal">₹0</b></div><button type="button" id="mhCartStickyProceed">Proceed to buy <span aria-hidden="true">→</span></button></div>
+  <nav class="mh-app-bottom-nav" aria-label="Main navigation"><a href="index.html"><span aria-hidden="true">⌂</span><small>Home</small></a><a href="play.html"><span aria-hidden="true">▷</span><small>Play</small></a><a href="categories.html"><span aria-hidden="true">▦</span><small>Categories</small></a><a href="account.html"><span aria-hidden="true">♙</span><small>Account</small></a><a href="cart.html" aria-current="page"><span aria-hidden="true">🛒<i id="mhBottomCartCount">0</i></span><small>Cart</small></a></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://checkout-ui.shiprocket.com/assets/js/channels/shopify.js"></script>
+  <script src="storefront-v40.js?v=53-gift-reward-policy"></script>
+  <script src="cart-app-v46.js?v=46-cart-app-1"></script>
+  <script src="/login-prompt.js?v=2" defer></script>
+</body>
+</html>
