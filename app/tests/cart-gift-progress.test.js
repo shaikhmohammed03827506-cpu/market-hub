@@ -12,11 +12,13 @@ function draw(subtotal,preview,empty=false){
   vm.runInNewContext(render+';renderCart();',context);
   return nodes;
 }
-test('cart shows progress, next milestone and separate verified first-order gift',()=>{
-  const nodes=draw(249,{subtotalInr:249,authenticated:true,hasPreviousOrder:false,gifts:[{kind:'mystery',name:'Mystery',quantity:1}]});
+test('cart shows gift milestones at ₹499 and ₹999 and verified eligible gifts',()=>{
+  const nodes=draw(499,{subtotalInr:499,authenticated:true,hasPreviousOrder:false,gifts:[{kind:'mystery',name:'Mystery',quantity:1}]});
   assert.match(nodes.cartGiftProgress.innerHTML,/role="progressbar"/);
-  assert.match(nodes.cartGiftProgress.innerHTML,/Add ₹150 more/);
-  assert.match(nodes.cartGiftProgress.innerHTML,/extra first-order mystery gift is included/);
+  assert.match(nodes.cartGiftProgress.innerHTML,/₹499\+/);
+  assert.match(nodes.cartGiftProgress.innerHTML,/₹999\+/);
+  assert.match(nodes.cartGiftProgress.innerHTML,/Limited Edition Tumbler/);
+  assert.doesNotMatch(nodes.cartGiftProgress.innerHTML,/₹799|2 mystery gifts/);
   assert.match(nodes.cartItems.innerHTML,/₹0 × 1/);
   assert.match(nodes.cartPaymentPolicy.textContent,/₹13/);
   assert.doesNotMatch(nodes.cartPaymentPolicy.textContent,/1499|1,499|₹15/);
@@ -28,7 +30,7 @@ test('unknown eligibility never claims gifts were added',()=>{
 });
 test('verified subtotal controls progress, not client-side price',()=>{
   const nodes=draw(999,{subtotalInr:398,authenticated:true,hasPreviousOrder:true,gifts:[]});
-  assert.match(nodes.cartGiftProgress.innerHTML,/Add ₹1 more/);
+  assert.match(nodes.cartGiftProgress.innerHTML,/Add ₹101 more/);
   assert.doesNotMatch(nodes.cartItems.innerHTML,/FREE GIFT/);
 });
 test('empty cart has no gifts',()=>{
