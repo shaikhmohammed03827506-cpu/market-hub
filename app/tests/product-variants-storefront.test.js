@@ -25,7 +25,7 @@ assert.equal(store.resolveVariant(product,{Colour:'Red',Size:'M'}),null,'missing
 assert.equal(store.defaultVariant(product).id,'v1');
 assert.match(store.card(product),/data-mh-card-option="Colour"/);
 assert.match(store.card(product),/data-mh-variant-id="v1"/);
-assert.match(source,/variantId: item\.variantId \|\| undefined/,'checkout must send the exact selected variant id');
+assert.match(source,/variantId\s*:\s*item\.variantId\s*\|\|\s*undefined/,'checkout must send the exact selected variant id');
 assert.match(source,/variant:\$\{item\.variantId \|\| item\.variantSku\}/,'different variants must use different cart line keys');
 assert.doesNotMatch(source,/MutationObserver|setInterval\s*\(/,'v43 storefront must retain the no polling/no MutationObserver performance rule');
 const productPage=fs.readFileSync(path.join(root,'product.js'),'utf8');
