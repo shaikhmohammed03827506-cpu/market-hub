@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { configuredDatabaseUrl } = require('./db');
 
 const root = __dirname;
 const envPath = path.join(root, '.env');
@@ -17,7 +18,7 @@ if (fs.existsSync(envPath)) {
 const config = {
   port: Number(process.env.PORT || 4173),
   publicOrigin: String(process.env.PUBLIC_ORIGIN || (process.env.VERCEL === '1' ? 'https://market-hub-shop.vercel.app' : '')).trim().replace(/\/+$/, ''),
-  databaseUrl: process.env.DATABASE_URL || '',
+  databaseUrl: configuredDatabaseUrl(),
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
