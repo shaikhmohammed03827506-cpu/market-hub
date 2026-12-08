@@ -49,6 +49,7 @@ const config = {
   sessionSecret: process.env.SESSION_SECRET || '',
   logo: process.env.STORE_LOGO_URL || ''
 };
+const previewDeployment = process.env.VERCEL_ENV === 'preview';
 
 // Small demo-price fallback. The catalogue price is calculated on the server below.
 const priceCatalog = new Map([
@@ -723,11 +724,12 @@ async function handleApi(req, res, url) {
   }
   if (req.method==='GET' && url.pathname==='/api/admin/delhivery/shipments') {
     if (!validAdminSession(req)) return sendJson(res,401,{error:'Please sign in to the admin panel first.'});
-    try { const {listDelhiveryShipments}=require('./db'); return sendJson(res,200,{ready:delhiveryReady(),shipments:await listDelhiveryShipments()}); }
+    try { const {listDelhiveryShipments}=require('./db'); return sendJson(res,200,{ready:!previewDeployment&&delhiveryReady(),shipments:await listDelhiveryShipments()}); }
     catch (error) { console.error('Delhivery shipment list failed:',error.message); return sendJson(res,503,{error:'Shipping orders are not ready yet.'}); }
   }
   const delhiveryCreateRoute=url.pathname.match(/^\/api\/admin\/delhivery\/shipments\/([0-9a-f-]{36})$/i);
   if (delhiveryCreateRoute && req.method==='POST') {
+    if (previewDeployment) return sendJson(res,503,{created:false,error:'Live shipment creation is disabled on Preview.'});
     if (!validAdminSession(req)) return sendJson(res,401,{error:'Please sign in to the admin panel first.'});
     if (!delhiveryReady()) return sendJson(res,503,{error:'Complete the private Delhivery token, client name and pickup location settings first.'});
     try {
@@ -927,13 +929,13 @@ async function handleApi(req, res, url) {
     const collections = await shiprocketCategoryFeed();
     return sendJson(res,200,{data:{total:collections.length,collections:collections.slice(from,from + limit),page,limit}});
   }
-  if (req.method==='GET' && url.pathname==='/api/config/payment') return sendJson(res, 200, {ready:Boolean(config.razorpayKeyId && config.razorpayKeySecret),keyId:config.razorpayKeyId,logo:config.logo});
-  if (req.method==='GET' && url.pathname==='/api/config/shipping') return sendJson(res, 200, {provider:'Delhivery',ready:delhiveryReady(),cashOnDelivery:config.delhiveryCodEnabled});
+  if (req.method==='GET' && url.pathname==='/api/config/payment') return sendJson(res, 200, {ready:!previewDeployment&&Boolean(config.razorpayKeyId && config.razorpayKeySecret),...(previewDeployment?{}:{keyId:config.razorpayKeyId}),logo:config.logo});
+  if (req.method==='GET' && url.pathname==='/api/config/shipping') return sendJson(res, 200, {provider:'Delhivery',ready:!previewDeployment&&delhiveryReady(),cashOnDelivery:!previewDeployment&&config.delhiveryCodEnabled});
   if (req.method==='GET' && url.pathname==='/api/config/shiprocket-checkout') return sendJson(res, 200, {
-    ready:Boolean(config.shiprocketCheckoutApiKey && config.shiprocketCheckoutSecret),
-    webhookReady:Boolean(config.shiprocketCheckoutWebhookSecret)
+    ready:!previewDeployment&&Boolean(config.shiprocketCheckoutApiKey && config.shiprocketCheckoutSecret),
+    webhookReady:!previewDeployment&&Boolean(config.shiprocketCheckoutWebhookSecret)
   });
-  if (req.method==='GET' && url.pathname==='/api/config/shiprocket-shipping') return sendJson(res, 200, {ready:Boolean(config.shiprocketApiEmail && config.shiprocketApiPassword && config.shiprocketChannelId),channelId:config.shiprocketChannelId || null});
+  if (req.method==='GET' && url.pathname==='/api/config/shiprocket-shipping') return sendJson(res, 200, {ready:!previewDeployment&&Boolean(config.shiprocketApiEmail && config.shiprocketApiPassword && config.shiprocketChannelId),channelId:previewDeployment?null:(config.shiprocketChannelId || null)});
   if (req.method==='POST' && url.pathname==='/api/checkout/gift-preview') {
     try {
       const {cart=[]}=JSON.parse(await readBody(req));
@@ -958,6 +960,7 @@ async function handleApi(req, res, url) {
     catch (error) { console.warn('Delivery estimate failed:',error.message); return sendJson(res,200,{serviceable:null,message:'Delivery estimate is temporarily unavailable. Checkout will confirm delivery options.'}); }
   }
   if (req.method==='POST' && url.pathname==='/api/checkout/shiprocket/access-token') {
+    if (previewDeployment) return sendJson(res,503,{error:'Live payment checkout is disabled on Preview.'});
     try {
       const { cart=[] } = JSON.parse(await readBody(req));
       const items = await prepareShiprocketCart(req, cart);
