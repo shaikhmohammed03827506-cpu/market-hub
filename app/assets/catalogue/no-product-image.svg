@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Product photo coming soon">
+  <rect width="600" height="600" rx="42" fill="#f1f6ff"/>
+  <circle cx="300" cy="270" r="132" fill="#dceaff"/>
+  <path d="M214 225h172a20 20 0 0 1 20 20v112a20 20 0 0 1-20 20H214a20 20 0 0 1-20-20V245a20 20 0 0 1 20-20Z" fill="#fff" stroke="#1c5fd4" stroke-width="14"/>
+  <path d="m214 353 67-70 49 48 29-30 47 52" fill="none" stroke="#1c5fd4" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="344" cy="263" r="15" fill="#f38b24"/>
+  <text x="300" y="458" text-anchor="middle" fill="#16366a" font-family="Arial,sans-serif" font-size="28" font-weight="700">PHOTO COMING SOON</text>
+</svg>

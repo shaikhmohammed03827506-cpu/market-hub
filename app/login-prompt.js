@@ -20,9 +20,9 @@
     dialog.setAttribute('aria-labelledby', 'mhLoginInvitationTitle');
     dialog.innerHTML = `<button type="button" class="mh-login-invitation-close" aria-label="Close sign-in invitation">×</button>
       <span class="mh-login-invitation-icon" aria-hidden="true">🎁</span>
-      <p class="mh-login-invitation-eyebrow">WELCOME TO MARKET HUB</p>
-      <h2 id="mhLoginInvitationTitle">Your first order comes with a surprise.</h2>
-      <p>Sign in to check your extra first-order mystery gift, track orders and save your favourites.</p>
+      <p class="mh-login-invitation-eyebrow">WELCOME TO ZESTKART</p>
+      <h2 id="mhLoginInvitationTitle">Shop more, unlock a surprise.</h2>
+      <p>Get 1 mystery gift on orders ₹499–₹998, or a Limited Edition Tumbler on ₹999+ orders. First orders of ₹999+ get both.</p>
       <a class="mh-login-invitation-primary" data-login-link>Sign in</a>
       <a class="mh-login-invitation-secondary" data-register-link>Create an account</a>
       <button type="button" class="mh-login-invitation-later">Continue shopping</button>`;

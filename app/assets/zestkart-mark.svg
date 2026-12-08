@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">ZESTKART mark</title>
+  <desc id="desc">A white Z and sparkle on a blue rounded square.</desc>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2878ff"/>
+      <stop offset="1" stop-color="#1048c7"/>
+    </linearGradient>
+  </defs>
+  <rect x="20" y="20" width="472" height="472" rx="132" fill="url(#blue)"/>
+  <path d="M123 166h250v47L215 341h159v58H121v-48l159-128H123z" fill="#fff"/>
+  <path d="M374 83v58M345 112h58M353 91l42 42M395 91l-42 42" fill="none" stroke="#b9f1ff" stroke-linecap="round" stroke-width="13"/>
+</svg>

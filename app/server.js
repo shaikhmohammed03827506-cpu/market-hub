@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { checkoutGiftProducts } = require('./checkout-gifts');
 const { configuredDatabaseUrl } = require('./db');
 
 const root = __dirname;
@@ -386,6 +387,10 @@ async function prepareShiprocketCart(request, cart) {
 
 const cleanShippingText = value => String(value || '').trim().replace(/[<>]/g, '').slice(0, 200);
 const shippingPhone = value => String(value || '').replace(/\D/g, '').slice(-10);
+function shiprocketPaymentTypeIsCod(value) {
+  const type=String(value||'').trim().toUpperCase().replace(/[\s-]+/g,'_');
+  return type==='COD'||type==='CASH_ON_DELIVERY'||type==='PARTIAL_COD'||type==='PARTIAL_CASH_ON_DELIVERY'||type.endsWith('_PARTIAL_COD');
+}
 async function shiprocketShippingPayload(checkoutOrder, savedOrder) {
   const address = checkoutOrder.shipping_address || {};
   const firstName = cleanShippingText(address.first_name || checkoutOrder.customer_name || 'MARKET HUB customer') || 'MARKET HUB customer';
@@ -420,7 +425,7 @@ async function shiprocketShippingPayload(checkoutOrder, savedOrder) {
     billing_email: cleanShippingText(address.email || checkoutOrder.email), billing_phone: phone,
     shipping_is_billing: true,
     order_items: orderItems,
-    payment_method: paymentType === 'CASH_ON_DELIVERY' || paymentType === 'COD' ? 'COD' : 'Prepaid',
+    payment_method: shiprocketPaymentTypeIsCod(paymentType) ? 'COD' : 'Prepaid',
     sub_total: total.toFixed(2), length: 15, breadth: 15, height: 10,
     weight: Math.max(0.5, weightGrams / 1000)
   };
@@ -429,7 +434,10 @@ async function shiprocketShippingPayload(checkoutOrder, savedOrder) {
 }
 
 function shouldCreateShippingOrder(order) {
-  return !['FAILED', 'CANCELLED', 'CANCELLED_BY_USER'].includes(String(order?.status || '').toUpperCase());
+  if(String(order?.status||'').trim().toUpperCase()!=='SUCCESS')return false;
+  const paymentStatus=String(order?.payment_status||'').trim().toUpperCase();
+  if(shiprocketPaymentTypeIsCod(order?.payment_type))return paymentStatus==='SUCCESS'||paymentStatus==='PENDING';
+  return paymentStatus==='SUCCESS';
 }
 
 async function calculateCartTotal(cart) {
@@ -820,18 +828,7 @@ async function handleApi(req, res, url) {
     try {
       const { listAdminProducts, saveProduct } = require('./db');
       const existing = await listAdminProducts();
-      const gifts = [
-        {
-          name:'First Order Mystery Gift',category:'Checkout Gifts',sku:'MH-GIFT-MYSTERY',price:199,mrp:199,stock:9999,
-          weight_grams:250,description:'A complimentary mystery gift reserved for eligible first-time MARKET HUB customers.',
-          images:[`${publicOrigin(req)}/assets/mystery-gift.png`],gift_only:true
-        },
-        {
-          name:'Premium Free Tumbler',category:'Checkout Gifts',sku:'MH-GIFT-TUMBLER',price:499,mrp:499,stock:9999,
-          weight_grams:400,description:'A complimentary premium tumbler reserved for eligible MARKET HUB orders above ₹999.',
-          images:[`${publicOrigin(req)}/assets/free-tumbler.png`],gift_only:true
-        }
-      ];
+      const gifts = checkoutGiftProducts(publicOrigin(req));
       const saved=[];
       for (const gift of gifts) {
         const current=existing.find(product=>String(product.sku).toUpperCase()===gift.sku);
@@ -839,7 +836,7 @@ async function handleApi(req, res, url) {
         saved.push(product);
         await shiprocketCheckout('/wh/v1/custom/product',shiprocketProductPayload(product,publicOrigin(req)));
       }
-      return sendJson(res,200,{configured:true,products:saved.map(product=>({id:product.id,sku:product.sku,stock:product.stock_quantity}))});
+      return sendJson(res,200,{configured:true,products:saved.map(product=>({id:product.id,sku:product.sku,name:product.name,stock:product.stock_quantity}))});
     } catch (error) {
       console.error('Checkout gift setup failed:',error.message);
       return sendJson(res,400,{configured:false,error:error.message||'Checkout gifts could not be configured.'});
@@ -983,7 +980,12 @@ async function handleApi(req, res, url) {
       if (!shiprocketWebhookTrusted(req, raw)) {
         return sendJson(res,401,{error:'Shiprocket Checkout webhook authentication failed.'});
       }
-      const order = JSON.parse(raw);
+      let order;
+      try { order = JSON.parse(raw); }
+      catch { return sendJson(res,400,{error:'Invalid Shiprocket Checkout order payload.'}); }
+      if (!order || typeof order !== 'object' || Array.isArray(order) || order.order_id == null || String(order.order_id).trim() === '') {
+        return sendJson(res,400,{error:'Shiprocket Checkout order payload is missing order_id.'});
+      }
       const { recordShiprocketOrder, reserveShiprocketShipment, completeShiprocketShipment, releaseShiprocketShipment } = require('./db');
       const saved = await recordShiprocketOrder(order);
       let shipmentCreated = false;
@@ -1081,3 +1083,5 @@ if (require.main === module) {
 }
 
 module.exports = requestHandler;
+module.exports.shouldCreateShippingOrder = shouldCreateShippingOrder;
+module.exports.shiprocketPaymentTypeIsCod = shiprocketPaymentTypeIsCod;

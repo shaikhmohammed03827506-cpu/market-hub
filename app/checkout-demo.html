@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#1459dc" />
+  <title>Checkout Demo | ZESTKART</title>
+  <link rel="icon" href="assets/zestkart-bird-shopping-badge.png" />
+  <link rel="stylesheet" href="checkout-demo.css?v=49-checkout-demo-1" />
+</head>
+<body class="mh-demo-checkout">
+  <header><a href="index.html">ZESTKART</a><a id="demoCheckoutBack" href="cart.html">← Back to cart</a></header>
+  <main>
+    <p class="eyebrow">SAFE LOCAL PREVIEW</p>
+    <h1>Checkout demo</h1>
+    <div class="demo-checkout-banner">Demo only — balances below are simulated. This screen does not contact Shiprocket, Razorpay, UPI, or any payment service.</div>
+    <div class="demo-checkout-layout">
+      <section class="demo-checkout-card"><h2>Order summary</h2><div id="demoCartItems" class="demo-cart-items"></div><div class="demo-price-rows" style="margin-top:12px"><div><span>Product subtotal</span><b id="demoSubtotal">₹0</b></div><div><span>Shipping</span><b id="demoShipping">Confirmed by checkout provider</b></div></div></section>
+      <form id="demoCheckoutForm" class="demo-checkout-card">
+        <h2>Try wallet combinations</h2>
+        <div class="demo-checkout-grid">
+          <label>Simulated Gift Balance available (₹)<input name="giftAvailable" type="number" min="0" step="1" value="500"></label>
+          <label>Simulated MCoins available<input name="coinsAvailable" type="number" min="0" step="1" value="250"></label>
+          <label>Apply Gift Balance (₹)<input name="giftUsed" type="number" min="0" step="1" value="0"></label>
+          <label>Apply MCoins (1 coin = ₹1)<input name="coinsUsed" type="number" min="0" step="1" value="0"></label>
+        </div>
+        <p class="demo-checkout-help">Enter any test amounts here to preview mixing balances. They are temporary demo values and do not update Account.</p>
+        <div class="demo-methods">
+          <label><input type="radio" name="method" value="partial-cod" checked><span><b>Partial COD · all order amounts</b><small>20% advance online + ₹13 COD charge; remaining amount at delivery.</small></span></label>
+          <label><input type="radio" name="method" value="prepaid"><span><b>Prepaid online</b><small>Pay the remaining eligible amount online.</small></span></label>
+        </div>
+        <p id="demoWalletRule" class="demo-wallet-rule"></p>
+        <div class="demo-price-rows">
+          <div id="demoGiftRow">− ₹0 Gift Balance</div><div id="demoCoinRow">− ₹0 MCoins</div>
+          <div><span>Pay online now</span><b id="demoOnlineDue">₹0</b></div>
+          <div><span>Collect at delivery</span><b id="demoDeliveryDue">₹0</b></div>
+          <div><span>Partial COD charge</span><b id="demoCodFee">₹0</b></div>
+          <div class="demo-total"><span id="demoPaymentTitle">Estimated total</span><b id="demoTotal">₹0</b></div>
+        </div>
+        <button id="demoCheckoutSubmit" class="demo-pay-button" type="submit">Preview next step · no payment</button>
+        <p class="demo-provider-note">Shipping is intentionally not estimated here; it is normally confirmed in secure checkout. UPI and real wallet enforcement still need provider/backend verification before launch.</p>
+        <div id="demoCheckoutNotice" class="demo-checkout-notice" role="status" hidden></div>
+      </form>
+    </div>
+  </main>
+  <script src="checkout-demo-v49.js?v=49-checkout-demo-1"></script>
+</body>
+</html>

@@ -11,7 +11,7 @@
     let button=document.querySelector('#marketHubMobileMenuButton,.menu-toggle');
     if(!button){button=document.createElement('button');button.className='mh-mobile-menu-button';document.body.append(button)}
     button.id='marketHubMobileMenuButton';button.type='button';button.innerHTML='<span></span><span></span><span></span>';button.setAttribute('aria-label','Open menu');button.setAttribute('aria-controls','marketHubMobileMenu');button.setAttribute('aria-expanded','false');button.onclick=null;
-    document.body.insertAdjacentHTML('beforeend','<div id="marketHubMobileMenuBackdrop" aria-hidden="true"></div><aside id="marketHubMobileMenu" aria-label="Customer navigation" aria-hidden="true"><div class="mh-menu-head"><a href="/"><img src="/assets/market-hub-logo.png" alt="MARKET HUB"></a><button type="button" data-mh-menu-close aria-label="Close menu">×</button></div><div id="marketHubMobileMenuContent"></div></aside>');
+    document.body.insertAdjacentHTML('beforeend','<div id="marketHubMobileMenuBackdrop" aria-hidden="true"></div><aside id="marketHubMobileMenu" aria-label="Customer navigation" aria-hidden="true"><div class="mh-menu-head"><a href="/"><img src="/assets/zestkart-bird-shopping-badge.png" alt="ZESTKART"></a><button type="button" data-mh-menu-close aria-label="Close menu">×</button></div><div id="marketHubMobileMenuContent"></div></aside>');
     button.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();setOpen(true)});
     document.getElementById('marketHubMobileMenuBackdrop').addEventListener('click',()=>setOpen(false));
     document.querySelector('[data-mh-menu-close]').addEventListener('click',()=>setOpen(false));

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="150" viewBox="0 0 620 150" role="img" aria-labelledby="title desc">
+  <title id="title">ZESTKART</title>
+  <desc id="desc">ZESTKART — Smart Cheezein, Asaan Zindagi.</desc>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2878ff"/>
+      <stop offset="1" stop-color="#1048c7"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(10 22)">
+    <rect width="106" height="106" rx="29" fill="url(#blue)"/>
+    <path d="M27 34h55v10L47 72h35v12H26V74l35-28H27z" fill="#fff"/>
+    <path d="M84 18v17M75.5 26.5h17M78 20.5l12 12M90 20.5l-12 12" fill="none" stroke="#b9f1ff" stroke-linecap="round" stroke-width="3.5"/>
+  </g>
+  <text x="140" y="81" font-family="Arial, Helvetica, sans-serif" font-size="55" font-weight="800" letter-spacing="-2">
+    <tspan fill="#1459dc">ZEST</tspan><tspan fill="#102447">KART</tspan>
+  </text>
+  <path d="M143 98h190" stroke="#d8e6ff" stroke-width="3" stroke-linecap="round"/>
+  <text x="143" y="126" fill="#42536e" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" letter-spacing=".15">Smart Cheezein, Asaan Zindagi.</text>
+</svg>
