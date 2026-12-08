@@ -928,7 +928,7 @@ async function handleApi(req, res, url) {
     return sendJson(res,200,{data:{total:collections.length,collections:collections.slice(from,from + limit),page,limit}});
   }
   if (req.method==='GET' && url.pathname==='/api/config/payment') return sendJson(res, 200, {ready:Boolean(config.razorpayKeyId && config.razorpayKeySecret),keyId:config.razorpayKeyId,logo:config.logo});
-  if (req.method==='GET' && url.pathname==='/api/config/shipping') return sendJson(res, 200, {provider:'Delhivery',ready:delhiveryReady(),pickupLocation:config.delhiveryPickupLocation,cashOnDelivery:config.delhiveryCodEnabled});
+  if (req.method==='GET' && url.pathname==='/api/config/shipping') return sendJson(res, 200, {provider:'Delhivery',ready:delhiveryReady(),cashOnDelivery:config.delhiveryCodEnabled});
   if (req.method==='GET' && url.pathname==='/api/config/shiprocket-checkout') return sendJson(res, 200, {
     ready:Boolean(config.shiprocketCheckoutApiKey && config.shiprocketCheckoutSecret),
     webhookReady:Boolean(config.shiprocketCheckoutWebhookSecret)
