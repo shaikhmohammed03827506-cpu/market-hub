@@ -67,7 +67,7 @@ async function importApprovedCatalogue({ database, items, cataloguePath } = {}) 
           Number(item.price_inr), Number(item.stock_quantity), Number(item.weight_grams || 500) / 1000);
       });
       const result = await client.query(`insert into products (category_id,sku,name,slug,description,specifications,price_inr,stock_quantity,weight_kg,is_active,status,published_at) values ${values.join(',')}
-        on conflict (sku) do update set category_id=excluded.category_id,name=excluded.name,slug=excluded.slug,description=excluded.description,specifications=excluded.specifications,price_inr=excluded.price_inr,stock_quantity=excluded.stock_quantity,weight_kg=excluded.weight_kg,is_active=true,status='published',published_at=coalesce(products.published_at,now()),updated_at=now()
+        on conflict (sku) do update set category_id=excluded.category_id,name=excluded.name,slug=excluded.slug,description=excluded.description,specifications=excluded.specifications,price_inr=excluded.price_inr,weight_kg=excluded.weight_kg,is_active=true,status='published',published_at=coalesce(products.published_at,now()),updated_at=now()
         returning id,sku`, params);
       imported.push(...result.rows);
     }

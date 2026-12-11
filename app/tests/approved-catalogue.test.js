@@ -28,7 +28,10 @@ function makeDatabase(existingRows = []) {
       for (let i = 0; i < count; i++) {
         const offset = i * 9;
         const sku = String(params[offset + 1]);
-        const row = { id: products.get(sku.toLowerCase())?.id || `product-${nextId++}`, sku, specifications: JSON.parse(params[offset + 5]) };
+        const previous = products.get(sku.toLowerCase());
+        const row = { id: previous?.id || `product-${nextId++}`, sku,
+          stock_quantity: previous?.stock_quantity ?? Number(params[offset + 7]),
+          specifications: JSON.parse(params[offset + 5]) };
         products.set(sku.toLowerCase(), row);
         rows.push({ id: row.id, sku });
       }
@@ -62,4 +65,12 @@ test('approved catalogue import refuses to replace a manually managed SKU and ro
   await assert.rejects(() => importApprovedCatalogue({ database: () => db, items: sample }), /conflicts with a manually managed product/);
   assert.equal(db.products.get('sz-1').id, 'keep-me');
   assert.equal(db.calls.at(-1), 'rollback');
+});
+
+test('rerunning the approved catalogue import does not reset sold stock to the starting quantity', async () => {
+  const db = makeDatabase([{ id: 'managed-product', sku: 'SZ-1', stock_quantity: 42,
+    specifications: { source_catalogue: 'hemico', source_code: 'SZ-1', source_page: 1 } }]);
+  const result = await importApprovedCatalogue({ database: () => db, items: sample });
+  assert.equal(result.alreadyImported, true);
+  assert.equal(db.products.get('sz-1').stock_quantity, 42);
 });
