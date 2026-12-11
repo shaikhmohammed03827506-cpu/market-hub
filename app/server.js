@@ -871,6 +871,7 @@ async function handleApi(req, res, url) {
       const category = String(url.searchParams.get('category') || '').trim().toLowerCase();
       const sort = String(url.searchParams.get('sort') || 'latest');
       const { listActiveProducts } = require('./db');
+      const { publicProduct } = require('./public-product');
       let products = await listActiveProducts();
       if (query) products = products.filter(item => `${item.name} ${item.category} ${item.sku} ${(item.variants||[]).map(variant=>`${variant.sku} ${Object.values(variant.options||{}).join(' ')}`).join(' ')}`.toLowerCase().includes(query));
       if (category) products = products.filter(item => String(item.category || '').toLowerCase() === category);
@@ -879,7 +880,7 @@ async function handleApi(req, res, url) {
       if (sort === 'name') products.sort((a,b) => String(a.name).localeCompare(String(b.name)));
       const total = products.length;
       const from = (page - 1) * limit;
-      return sendJson(res,200,{products:products.slice(from,from + limit),page,limit,total,hasMore:from + limit < total});
+      return sendJson(res,200,{products:products.slice(from,from + limit).map(publicProduct),page,limit,total,hasMore:from + limit < total});
     }
     catch (error) { console.error('Product query failed:', error.message); return sendJson(res,503,{error:'Product catalogue database is not ready.'}); }
   }
@@ -888,7 +889,7 @@ async function handleApi(req, res, url) {
     catch(error){console.error('Category query failed:',error.message);return sendJson(res,503,{error:'Product categories are not ready.'});}
   }
   const publicProductRoute=url.pathname.match(/^\/api\/products\/([^/]+)$/);
-  if(req.method==='GET'&&publicProductRoute){try{const {productBySku}=require('./db'),product=await productBySku(decodeURIComponent(publicProductRoute[1]));return product?sendJson(res,200,{product}):sendJson(res,404,{error:'Product not found.'});}catch(error){console.error('Product detail query failed:',error.message);return sendJson(res,503,{error:'Product details are not ready.'});}}
+  if(req.method==='GET'&&publicProductRoute){try{const {productBySku}=require('./db'),{publicProduct}=require('./public-product'),product=await productBySku(decodeURIComponent(publicProductRoute[1]));return product?sendJson(res,200,{product:publicProduct(product)}):sendJson(res,404,{error:'Product not found.'});}catch(error){console.error('Product detail query failed:',error.message);return sendJson(res,503,{error:'Product details are not ready.'});}}
   if (req.method==='GET' && url.pathname==='/api/reviews') {
     try { const { publicReviewsBySku } = require('./db'); const reviews=await publicReviewsBySku(url.searchParams.get('sku'),url.searchParams.get('sort'));const averageRating=reviews.length?Number((reviews.reduce((sum,item)=>sum+item.rating,0)/reviews.length).toFixed(1)):0; return sendJson(res,200,{reviews,averageRating,reviewCount:reviews.length}); }
     catch (error) { console.error('Public review query failed:', error.message); return sendJson(res,503,{error:'Reviews are not available yet.'}); }
