@@ -641,8 +641,9 @@ async function handleApi(req, res, url) {
   if (req.method==='POST' && url.pathname==='/api/admin/catalogue/import') {
     if (!validAdminSession(req)) return sendJson(res,401,{imported:false,error:'Please sign in to the admin panel first.'});
     try {
-      const { importPdfCatalogue } = require('./db');
-      const result = await importPdfCatalogue();
+      const result = process.env.VERCEL_ENV === 'production'
+        ? await require('./approved-catalogue').importApprovedCatalogue()
+        : await require('./db').importPdfCatalogue();
       return sendJson(res,200,{imported:true,...result});
     } catch (error) {
       console.error('Catalogue import failed:', error.message);
